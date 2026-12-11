@@ -1,9 +1,10 @@
 """Шаг 1. Выгрузка всех событий пула и якорных timestamps блоков.
 
-    python scripts/01_fetch_logs.py [--workers 2]
+    python scripts/01_fetch_logs.py
 
-Заголовки блоков берутся через RPC_URL (ключевой провайдер, быстрый batch),
-логи — через LOGS_RPC_URL (по умолчанию публичный RPC с широким диапазоном getLogs).
+Если в .env задан ENVIO_API_TOKEN, логи и время блоков берутся из Envio HyperSync (быстро).
+Иначе — через ноду: заголовки блоков по RPC_URL (ключевой провайдер, быстрый batch),
+логи по LOGS_RPC_URL (по умолчанию публичный RPC с широким диапазоном getLogs).
 
 Результат: data/raw/logs/*.parquet, data/raw/block_times.parquet, data/raw/meta.json.
 Выгрузка возобновляема: готовые сегменты пропускаются.
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from rhlp import config as C  # noqa: E402
 from rhlp.indexer import fetch_all, fetch_block_times  # noqa: E402
+from rhlp import hypersync  # noqa: E402
 from rhlp.rpc import Rpc  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
@@ -27,8 +29,9 @@ RAW = ROOT / "data" / "raw"
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=2)
-    ap.add_argument("--segment", type=int, default=500_000)
+    ap.add_argument("--workers", type=int, default=4 if C.ENVIO_API_TOKEN else 2)
+    ap.add_argument("--segment", type=int, default=50_000 if C.ENVIO_API_TOKEN else 500_000,
+                    help="блоков в одном файле; не менять посреди выгрузки")
     ap.add_argument("--anchor-step", type=int, default=20_000, help="шаг якорных timestamps, блоков (~1 ч)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -48,6 +51,14 @@ def main() -> None:
         RAW.mkdir(parents=True, exist_ok=True)
         meta_path.write_text(json.dumps(meta, indent=2))
     logging.info("range: %s", meta)
+
+    if C.ENVIO_API_TOKEN:
+        logging.info("source: HyperSync")
+        hs = hypersync.HyperSync(C.HYPERSYNC_URL, C.ENVIO_API_TOKEN)
+        hypersync.fetch_all(hs, C.POOL, meta["start_block"], meta["end_block"], RAW,
+                            segment_blocks=args.segment, workers=args.workers)
+        logging.info("all segments done")
+        return
 
     fetch_block_times(rpc, meta["start_block"], meta["end_block"], step=args.anchor_step,
                       out_path=RAW / "block_times.parquet", batch=C.RPC_BATCH, workers=2)

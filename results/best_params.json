@@ -1,0 +1,19 @@
+{
+  "objective": "sharpe",
+  "params": {
+    "adaptive": {
+      "K": 4.0,
+      "H": 72.0,
+      "HALFLIFE": 12.0,
+      "DELAY": 12.0
+    },
+    "hodl": {},
+    "tau_baseline": {
+      "TAU": 1500.0
+    },
+    "v2_full_range": {},
+    "v3_passive": {
+      "WIDTH": 0.1
+    }
+  }
+}

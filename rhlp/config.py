@@ -31,6 +31,10 @@ RPC_BATCH = int(os.environ.get("RPC_BATCH", "5"))      # публичный RPC 
 # публичный RPC — до 10M блоков / 10k логов, но с жёстким rate limit (троттлинг в rhlp.rpc).
 LOGS_RPC_URL = os.environ.get("LOGS_RPC_URL", PUBLIC_RPC_URL)
 CHAIN_ID = 4663
+# Envio HyperSync — быстрая выгрузка логов. Без ключа 01_fetch_logs.py работает через RPC (несколько часов).
+HYPERSYNC_URL = f"https://{CHAIN_ID}.hypersync.xyz"
+# из кабинета Envio часто копируют ссылку вида https://.../<ключ> — берём её последнюю часть
+ENVIO_API_TOKEN = os.environ.get("ENVIO_API_TOKEN", "").rstrip("/").rsplit("/", 1)[-1]
 
 UNISWAP_V3_FACTORY = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
 POOL = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
