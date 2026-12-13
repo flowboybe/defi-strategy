@@ -1,7 +1,8 @@
 """Шаг 2. Сырые события -> часовые бары (data/processed/pool_hourly.csv) + on-chain сверка.
 
-Сверка: досчитываем события от конца выборки до свежего блока H и сравниваем
-накопленные feeGrowthGlobal{0,1}X128/2^128 и балансы пула с eth_call на блоке H.
+Сверка: берём свежий блок H, СРАЗУ читаем состояние пула на нём (публичный RPC хранит
+состояние лишь несколько минут), затем досчитываем события от конца выборки до H и
+сравниваем накопленные feeGrowthGlobal{0,1}X128/2^128 и балансы пула.
 """
 import json
 import logging
@@ -15,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from rhlp import config as C  # noqa: E402
 from rhlp.hourly import HourlyAggregator  # noqa: E402
-from rhlp.indexer import COLUMNS, decode_log, fetch_block_times, fetch_range  # noqa: E402
+from rhlp.indexer import fetch_all, first_missing_block  # noqa: E402
 from rhlp.rpc import Rpc  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
@@ -43,6 +44,10 @@ def main() -> None:
     anchors = pd.read_parquet(RAW / "block_times.parquet")
     end_ts = int(pd.Timestamp(meta["end_time"]).timestamp())
 
+    missing = first_missing_block(RAW / "logs", meta["start_block"], meta["end_block"])
+    if missing is not None:        # иначе недостающие часы молча заполнились бы последней ценой
+        raise SystemExit(f"логи выгружены не полностью (нет блока {missing}); сначала завершите scripts/01_fetch_logs.py")
+
     agg = HourlyAggregator(anchors)
     files = sorted((RAW / "logs").glob("logs_*.parquet"))
     n_rows = 0
@@ -58,14 +63,22 @@ def main() -> None:
     logging.info("hourly bars: %d (%s .. %s), events: %d", len(hourly), hourly.index[0], hourly.index[-1], n_rows)
 
     # ---------------- on-chain сверка
-    rpc = Rpc(C.RPC_URL)
-    head = rpc.block_number() - 20
-    tail_rows = fetch_range(rpc, C.POOL, meta["end_block"] + 1, head)
-    tail = pd.DataFrame(tail_rows, columns=COLUMNS)
-    snap = onchain_snapshot(rpc, head)
-    tail_anchors = fetch_block_times(rpc, meta["end_block"] + 1, head, step=10_000,
-                                     out_path=RAW / "_tail_block_times.parquet")
-    (RAW / "_tail_block_times.parquet").unlink(missing_ok=True)
+    # у бесплатного Alchemy getLogs — лишь 10 блоков, поэтому публичный RPC с запасом на 429
+    rpc = Rpc(C.LOGS_RPC_URL, min_interval=0.5, max_retries=60)
+    snap_path = RAW / "snapshot.json"             # снимок сохраняем: хвост можно докачивать повторным запуском
+    if snap_path.exists():
+        saved = json.loads(snap_path.read_text())
+        head, snap = saved["block"], saved["state"]
+    else:
+        head = rpc.block_number() - 20
+        snap = onchain_snapshot(rpc, head)
+        snap_path.write_text(json.dumps({"block": head, "state": snap}, indent=2))
+    ends = [meta["end_block"] + 1, head]
+    # для сумм точное время не важно — хватает двух якорей
+    tail_anchors = pd.DataFrame({"block": ends, "timestamp": rpc.block_timestamps(ends)})
+    logging.info("snapshot at block %d, fetching tail: %d blocks", head, head - ends[0] + 1)
+    fetch_all(rpc, C.POOL, ends[0], head, RAW / "tail", segment_blocks=100_000, workers=1)
+    tail = pd.concat([pd.read_parquet(f) for f in sorted((RAW / "tail").glob("logs_*.parquet"))], ignore_index=True)
     t_agg = HourlyAggregator(tail_anchors)
     t_agg.fp0, t_agg.fp1, t_agg.last_price, t_agg.last_l = agg.fp0, agg.fp1, agg.last_price, agg.last_l
     if not tail.empty:

@@ -143,6 +143,17 @@ def fetch_all(rpc: Rpc, address: str, start_block: int, end_block: int, out_dir:
             log.info("[%d/%d] blocks %d-%d: %d logs", done, len(segs), a, b, n)
 
 
+def first_missing_block(out_dir: Path, start_block: int, end_block: int) -> int | None:
+    """Первый блок диапазона, не покрытый файлами сегментов (любого размера); None — покрыто всё."""
+    cur = start_block
+    for f in sorted(out_dir.glob("logs_*.parquet")):
+        a, b = (int(x) for x in f.stem.split("_")[1:])
+        if a > cur:
+            break
+        cur = max(cur, b + 1)
+    return cur if cur <= end_block else None
+
+
 def load_logs(out_dir: Path) -> pd.DataFrame:
     files = sorted(out_dir.glob("logs_*.parquet"))
     df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)

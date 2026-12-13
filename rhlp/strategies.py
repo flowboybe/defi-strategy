@@ -122,9 +122,15 @@ class HodlParams(BaseStrategyParams):
 
 # покупаем ETH_SHARE в WETH и держим
 class Hodl(BaseStrategy[HodlParams]):
+    def __init__(self, *args, entry_impact: float = 0.0, model_costs: bool = True, **kwargs):
+        # вход — такой же своп через пул, как у LP: комиссия пула + price impact
+        self._trading_fee = C.POOL_FEE_RATE + entry_impact if model_costs else 0.0
+        self.entry_impact = entry_impact if model_costs else 0.0
+        super().__init__(*args, **kwargs)
+
     def set_up(self):
         self.entered = False
-        self.register_entity(NamedEntity(SPOT, SimpleSpotExchange(trading_fee=C.POOL_FEE_RATE)))
+        self.register_entity(NamedEntity(SPOT, SimpleSpotExchange(trading_fee=self._trading_fee)))
 
     def predict(self) -> list[ActionToTake]:
         if self.entered:

@@ -37,7 +37,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
     rpc = Rpc(C.RPC_URL, min_interval=0.5)
-    logs_rpc = Rpc(C.LOGS_RPC_URL, min_interval=0.5)
+    logs_rpc = Rpc(C.LOGS_RPC_URL, min_interval=0.5, max_retries=60)   # публичный RPC подолгу отвечает 429
     logging.info("headers via %s, logs via %s", rpc.host, logs_rpc.host)
     meta_path = RAW / "meta.json"
     if meta_path.exists():

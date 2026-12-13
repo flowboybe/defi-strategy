@@ -77,8 +77,10 @@ def extra_metrics(strategy: BaseStrategy, nav: pd.Series, df: pd.DataFrame) -> d
         out["turnover"] = float(strategy.execution_ledger.total_traded_notional / nav.mean())
 
     else:
-        out.update(fees_earned=0.0, swap_fees_paid=float(strategy.execution_ledger.total_fees_paid),
-                   slippage_paid=0.0, gas_paid=0.0, n_rebalances=0,
+        traded = float(strategy.execution_ledger.total_traded_notional)
+        slip = traded * strategy.entry_impact
+        out.update(fees_earned=0.0, swap_fees_paid=float(strategy.execution_ledger.total_fees_paid) - slip,
+                   slippage_paid=slip, gas_paid=0.0, n_rebalances=0,
                    turnover=float(strategy.execution_ledger.total_traded_notional / nav.mean()))
     out["total_costs"] = out["swap_fees_paid"] + out["slippage_paid"] + out["gas_paid"]
     return out

@@ -2,9 +2,9 @@
   "objective": "sharpe",
   "params": {
     "adaptive": {
-      "K": 4.0,
-      "H": 72.0,
-      "HALFLIFE": 12.0,
+      "K": 3.0,
+      "H": 24.0,
+      "HALFLIFE": 48.0,
       "DELAY": 12.0
     },
     "hodl": {},

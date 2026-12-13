@@ -1,0 +1,24 @@
+{
+  "block": 135704638,
+  "tail_events": 610667,
+  "fee_growth0": {
+    "onchain": 370.1920624554816,
+    "reconstructed": 352.3943957077298,
+    "rel_err": -0.04807684592073637
+  },
+  "fee_growth1": {
+    "onchain": 6.851061389515469e-07,
+    "reconstructed": 6.781820885598535e-07,
+    "rel_err": -0.01010653678025665
+  },
+  "balance0": {
+    "onchain": 5025.599553494359,
+    "reconstructed": 5025.458518445318,
+    "rel_err": -2.8063328074447846e-05
+  },
+  "balance1": {
+    "onchain": 564755.901678,
+    "reconstructed": 564209.318291,
+    "rel_err": -0.0009678223554211912
+  }
+}

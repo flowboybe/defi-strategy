@@ -10,7 +10,7 @@
   liquidity     — активная L пула (on-chain единицы) после последнего Swap
   volume        — объём, USDG (Σ|amount1| свопов)
   fees          — валовые комиссии свопов, USDG (до protocol fee)
-  fee_growth0/1 — Σ net_fee_raw / L по свопам и flash-займам: дельты
+  fee_growth0/1 — Σ net_fee_raw / max(L до, L после) по свопам и flash-займам: дельты
                   feeGrowthGlobal{0,1}X128 / 2**128 (как ожидает fractal)
   tvl           — (баланс WETH · price + баланс USDG) по накопленным
                   Mint/Collect/Swap/Flash/CollectProtocol
@@ -87,9 +87,15 @@ class HourlyAggregator:
         fee1_net = fee1_gross * (1 - share1)
         # L для flash — последняя известная L свопа
         l_eff = pd.Series(np.where(is_swap, liq, np.nan)).ffill().fillna(self.last_l).to_numpy()
+        # Своп может уйти сквозь тики туда, где ликвидности почти нет (28.08.2026 одна сделка на 1571 WETH
+        # уменьшила L в 3500 раз и в том же блоке была выкуплена обратно). Событие содержит лишь L ПОСЛЕ
+        # свопа; деление на неё приписало бы LP фантомный доход. Берём большую из L до и после —
+        # это доход позиции в рабочем диапазоне, с погрешностью ~1 % в меньшую сторону.
+        l_prev = np.concatenate(([self.last_l], l_eff[:-1]))
+        l_fee = np.fmax(l_prev, l_eff)
         with np.errstate(divide="ignore", invalid="ignore"):
-            g0 = np.where((fee0_net > 0) & (l_eff > 0), fee0_net / l_eff, 0.0)
-            g1 = np.where((fee1_net > 0) & (l_eff > 0), fee1_net / l_eff, 0.0)
+            g0 = np.where((fee0_net > 0) & (l_fee > 0), fee0_net / l_fee, 0.0)
+            g1 = np.where((fee1_net > 0) & (l_fee > 0), fee1_net / l_fee, 0.0)
 
         # --- изменения балансов пула (raw)
         sign = np.select(

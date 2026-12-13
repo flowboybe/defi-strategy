@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from rhlp import hypersync  # noqa: E402
-from rhlp.indexer import TOPICS  # noqa: E402
+from rhlp.indexer import TOPICS, first_missing_block  # noqa: E402
 
 SWAP = next(t for t, name in TOPICS.items() if name == "swap")
 
@@ -90,3 +90,11 @@ def test_rate_limit_is_waited_out_not_counted_as_failure(monkeypatch):
     monkeypatch.setattr(hypersync.time, "sleep", waits.append)
     assert hypersync.HyperSync("http://x", "t", max_retries=3).fetch("0xpool", 0, 10) == ([], {})
     assert len(waits) == 50 and min(waits) >= 7
+
+
+def test_first_missing_block_finds_gap_for_any_segment_size(tmp_path):
+    for a, b in ((0, 99), (100, 149), (200, 299)):
+        (tmp_path / f"logs_{a:010d}_{b:010d}.parquet").touch()
+    assert first_missing_block(tmp_path, 0, 149) is None
+    assert first_missing_block(tmp_path, 0, 299) == 150
+    assert first_missing_block(tmp_path, 0, 400) == 150

@@ -34,9 +34,9 @@ def gas_usd(units: float, price: float) -> float:
     return units * C.GAS_PRICE_GWEI * 1e-9 * price
 
 
-def make_config() -> UniswapV3LPConfig:
+def make_config(model_costs: bool = True) -> UniswapV3LPConfig:
     return UniswapV3LPConfig(
-        pool_fee_rate=C.POOL_FEE_RATE,
+        pool_fee_rate=C.POOL_FEE_RATE if model_costs else 0.0,
         slippage_pct=0.0,
         fee_model="fee_growth",          # точные дельты feeGrowth, уже за вычетом protocol fee
         token0_decimals=C.TOKEN0_DECIMALS,
@@ -49,7 +49,7 @@ class RHUniswapV3LPEntity(UniswapV3LPEntity):
     """UniswapV3LPEntity + динамические slippage и gas. Ведёт счётчики издержек."""
 
     def __init__(self, config: UniswapV3LPConfig | None = None, model_costs: bool = True):
-        super().__init__(config or make_config())
+        super().__init__(config or make_config(model_costs))
         self.model_costs = model_costs
         self.n_open = 0
         self.n_close = 0

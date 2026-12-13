@@ -6,11 +6,13 @@ from fractal.strategies.tau_reset_strategy import TauResetParams
 
 from rhlp import config as C
 from rhlp.backtest import run, window
+from rhlp.entity import price_impact
 from rhlp.strategies import (
     AdaptiveTauParams,
     AdaptiveTauReset,
     FixedRangeLiquidityProvisionParams,
     Hodl,
+    HodlParams,
     PassiveRange,
     TauResetBaseline,
     full_range_bounds,
@@ -50,7 +52,9 @@ def make_strategy(kind: str, params: dict, df: pd.DataFrame, warmup_prices: np.n
                             model_costs=model_costs)
 
     if kind == "hodl":
-        return Hodl()
+        impact = price_impact(C.INITIAL_BALANCE * HodlParams.ETH_SHARE,
+                              float(df["price"].iloc[0]), float(df["liquidity"].iloc[0]))
+        return Hodl(entry_impact=impact, model_costs=model_costs)
 
     raise ValueError(kind)
 
